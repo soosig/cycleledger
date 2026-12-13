@@ -1,7 +1,6 @@
 # cycleledger
 
-<!-- After the first push to GitHub, add the CI badge:
-![CI](https://github.com/<your-username>/cycleledger/actions/workflows/ci.yml/badge.svg) -->
+[![CI](https://github.com/soosig/cycleledger/actions/workflows/ci.yml/badge.svg)](https://github.com/soosig/cycleledger/actions/workflows/ci.yml)
 
 **Research question.** How much of the reported accuracy of early battery cycle-life
 prediction survives honest evaluation: splits by cell and by batch, a dataset never seen
