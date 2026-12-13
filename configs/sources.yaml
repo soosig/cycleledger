@@ -1,0 +1,22 @@
+# Where each raw dataset comes from. Files are downloaded into <data root>/raw/<source>/ and
+# never edited. After the first verified download, their SHA-256 checksums are pinned in
+# configs/checksums/<source>.sha256; commit that file so every later download is checked.
+
+matr:
+  title: MIT-Stanford-TRI fast-charging battery cycling dataset (batches 1-3)
+  citation: >-
+    Severson, K. A., Attia, P. M. et al. Data-driven prediction of battery cycle life before
+    capacity degradation. Nature Energy 4, 383-391 (2019). https://doi.org/10.1038/s41560-019-0356-8
+  landing_page: https://data.matr.io/1/
+  license: Check the terms on data.matr.io. This repository does not redistribute the data.
+  # Direct links as listed in microsoft/BatteryML (batteryml/preprocess/download.py @ 2861ae3).
+  files:
+    - name: 2017-05-12_batchdata_updated_struct_errorcorrect.mat
+      batch: b1
+      url: https://data.matr.io/1/api/v1/file/5c86c0b5fa2ede00015ddf66/download
+    - name: 2017-06-30_batchdata_updated_struct_errorcorrect.mat
+      batch: b2
+      url: https://data.matr.io/1/api/v1/file/5c86bf13fa2ede00015ddd82/download
+    - name: 2018-04-12_batchdata_updated_struct_errorcorrect.mat
+      batch: b3
+      url: https://data.matr.io/1/api/v1/file/5c86bd64fa2ede00015ddbb2/download

@@ -1,0 +1,55 @@
+[project]
+name = "cycleledger"
+version = "0.1.0"
+description = "A provenance-tracked battery cycling data platform and an honest audit of early cycle-life prediction."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Talha Taimur Sahibzada" }]
+keywords = ["battery", "lithium-ion", "cycle life", "provenance", "reproducibility"]
+dependencies = [
+    "duckdb>=1.1",
+    "h5py>=3.10",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pyarrow>=16",
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+cycleledger = "cycleledger.cli:main"
+
+[dependency-groups]
+dev = [
+    "pre-commit>=3.7",
+    "pytest>=8.2",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cycleledger"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "NPY"]
+
+[tool.ruff.lint.per-file-ignores]
+# Column descriptions read better on one line each.
+"src/cycleledger/schema.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["cycleledger"]
+known-local-folder = ["conftest", "fake_matr"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

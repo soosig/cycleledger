@@ -1,0 +1,20 @@
+# Data never goes into git: raw downloads are large and not ours to redistribute, and
+# processed tables can always be rebuilt with one command.
+data/*
+!data/README.md
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

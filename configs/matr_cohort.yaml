@@ -1,0 +1,67 @@
+# Cohort rules for the MATR fast-charging dataset (Severson et al., 2019, Nature Energy).
+#
+# Every rule below is transcribed from the authors' own loaders, so that "the 124-cell cohort"
+# means exactly what the paper meant, and so that each rule can be traced to its source:
+#   github.com/rdbraatz/data-driven-prediction-of-battery-cycle-life-before-capacity-degradation
+#   commit 1ef13d27c66dc3d73affdaa008fbeba5687b2ea4, files "Load Data.ipynb" and "LoadData.m".
+#
+# The two loaders do not encode the cohort the same way:
+#   - The Python notebook hardcodes which batch-3 cells to drop. The MATLAB script drops one
+#     channel, then every cell whose last discharge capacity is above 0.885 Ah, then three more
+#     cells by position.
+#   - The Python notebook uses the stored cycle_life (plus the continuation length for stitched
+#     cells). The MATLAB script recomputes the label as the first cycle below 0.88 Ah.
+# Both labels are computed at ingest, and the quality report says whether they agree.
+
+name: severson2019-124
+
+sources:
+  - "Load Data.ipynb @ rdbraatz/...capacity-degradation 1ef13d2"
+  - "LoadData.m @ rdbraatz/...capacity-degradation 1ef13d2"
+
+# Five batch-1 cells kept cycling into the batch-2 run. Their batch-2 records are appended to
+# the batch-1 cell, and the batch-2 keys are not treated as separate cells.
+# add_len is the Python notebook's value; LoadData.m appends add_len + 1 entries with
+# add_len = 661, 980, 1059, 207, 481, i.e. the same lengths.
+stitch:
+  - {target: b1c0, continuation: b2c7, add_len: 662}
+  - {target: b1c1, continuation: b2c8, add_len: 981}
+  - {target: b1c2, continuation: b2c9, add_len: 1060}
+  - {target: b1c3, continuation: b2c15, add_len: 208}
+  - {target: b1c4, continuation: b2c16, add_len: 482}
+
+# Cells outside the cohort. They stay in the tables, flagged with the reason (flag, don't delete).
+exclude:
+  b1c8: "Did not reach 80% capacity in batch 1 (Load Data.ipynb; LoadData.m calls this removal optional)"
+  b1c10: "Did not reach 80% capacity in batch 1 (Load Data.ipynb; LoadData.m calls this removal optional)"
+  b1c12: "Did not reach 80% capacity in batch 1 (Load Data.ipynb; LoadData.m calls this removal optional)"
+  b1c13: "Did not reach 80% capacity in batch 1 (Load Data.ipynb; LoadData.m calls this removal optional)"
+  b1c22: "Did not reach 80% capacity in batch 1 (Load Data.ipynb; LoadData.m calls this removal optional)"
+  b3c37: "Channel 46, data-collection problem (LoadData.m); listed as a noisy channel in Load Data.ipynb"
+  b3c2: "Noisy channel (Load Data.ipynb); LoadData.m reaches its batch-3 list by rule and position instead"
+  b3c23: "Noisy channel (Load Data.ipynb); LoadData.m reaches its batch-3 list by rule and position instead"
+  b3c32: "Noisy channel (Load Data.ipynb); LoadData.m reaches its batch-3 list by rule and position instead"
+  b3c42: "Noisy channel (Load Data.ipynb); LoadData.m reaches its batch-3 list by rule and position instead"
+  b3c43: "Noisy channel (Load Data.ipynb); LoadData.m reaches its batch-3 list by rule and position instead"
+
+# End of life = 80% of the 1.1 Ah nominal capacity (LoadData.m).
+end_of_life_threshold_ah: 0.88
+
+# The paper's split (Load Data.ipynb): over batches 1 and 2 in loader order, test = even
+# positions plus position 83, train = odd positions up to n - 2; batch 3 is the second test set.
+official_split:
+  primary_batches: [b1, b2]
+  secondary_test_batch: b3
+  extra_test_position: 83
+
+# Voltage grid of the source's interpolated discharge curves (Qdlin, Tdlin, discharge_dQdV).
+# The files store the curves but not the grid itself.
+voltage_grid:
+  start_v: 3.5
+  stop_v: 2.0
+  points: 1000
+  status: >-
+    Assumed. 3.5 V to 2.0 V matches how BatteryML recomputes Qdlin
+    (batteryml/feature/severson.py @ microsoft/BatteryML 2861ae3). Confirm on the real files with
+    `cycleledger check-grid matr`, which rebuilds Qdlin from the raw voltage and capacity data
+    for candidate grids and reports which one matches.
