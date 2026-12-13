@@ -38,7 +38,12 @@ def load_sources(path: Path = SOURCES_FILE) -> dict[str, dict]:
 
 def source_files(source: str, path: Path = SOURCES_FILE) -> list[SourceFile]:
     spec = load_sources(path)[source]
-    return [SourceFile(f["name"], f["url"], f["batch"]) for f in spec["files"]]
+    return [SourceFile(f["name"], f["url"], f.get("batch", "all")) for f in spec.get("files", [])]
+
+
+def manual_instructions(source: str, path: Path = SOURCES_FILE) -> str | None:
+    """Instructions for sources that have to be downloaded by hand, else None."""
+    return load_sources(path)[source].get("manual")
 
 
 def read_checksums(path: Path) -> dict[str, str]:

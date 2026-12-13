@@ -121,6 +121,9 @@ def stitch(target: RawCell, continuation: RawCell) -> RawCell:
             ]
         ),
         curve_segment=[0] * n_target + [1] * n_cont,
+        channel_id=target.channel_id,
+        barcode=target.barcode,
+        vdlin=target.vdlin,
     )
 
 

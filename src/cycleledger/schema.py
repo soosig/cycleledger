@@ -80,6 +80,14 @@ CELLS = TableSpec(
             "Key used by the authors' loaders, e.g. b1c0 = batch 1, position 0.",
         ),
         Column("channel_position", "int32", NA, "0-based position of the cell in its batch file."),
+        Column(
+            "channel_id",
+            "string",
+            NA,
+            "Tester channel as stored in the source (used to match OSBAD's labels).",
+            nullable=True,
+        ),
+        Column("barcode", "string", NA, "Cell barcode as stored in the source.", nullable=True),
         Column("chemistry", "string", NA, "Cathode/anode chemistry."),
         Column("cell_model", "string", NA, "Commercial cell model."),
         Column("nominal_capacity_ah", "float64", "Ah", "Rated capacity."),
@@ -125,6 +133,13 @@ CELLS = TableSpec(
             nullable=True,
         ),
         Column(
+            "eol_reached",
+            "bool",
+            NA,
+            "True if discharge capacity fell below the end-of-life threshold within the data; False means the life is only known to exceed n_cycles (censored).",
+            nullable=True,
+        ),
+        Column(
             "in_cohort",
             "bool",
             NA,
@@ -141,7 +156,7 @@ CELLS = TableSpec(
             "official_split",
             "string",
             NA,
-            "train, test1 or test2 in the paper's split; empty outside the cohort.",
+            "train, test1 or test2 in the paper's split, sealed for the external test set; empty outside the cohort.",
             nullable=True,
         ),
         Column("raw_file", "string", NA, "Source file the cell was read from."),
@@ -272,7 +287,184 @@ TIMESERIES = TableSpec(
     ),
 )
 
-ALL_TABLES: tuple[TableSpec, ...] = (CELLS, CYCLES, CURVES, TIMESERIES)
+CYCLE_FLAGS = TableSpec(
+    name="cycle_flags",
+    description="Quality-control verdict for every cycle; flagged cycles stay in the data with their reasons.",
+    primary_key=("cell_id", "cycle_index"),
+    columns=(
+        Column("cell_id", "string", NA, "Cell this row belongs to."),
+        Column("cycle_index", "int32", NA, "Same index as in the cycles table."),
+        Column(
+            "flagged",
+            "bool",
+            NA,
+            "True if the cycle is an outlier in any checked column or starts a test segment.",
+        ),
+        Column(
+            "segment_start",
+            "bool",
+            NA,
+            "True for the first cycle of each test segment (the first cycle and, for stitched cells, the first cycle after the restart).",
+        ),
+        Column(
+            "score",
+            "float64",
+            NA,
+            "Largest absolute robust z-score across the checked columns (0 when no column could be scored).",
+        ),
+        Column(
+            "reasons",
+            "string",
+            NA,
+            "Every rule that fired, separated by semicolons.",
+            nullable=True,
+        ),
+    ),
+)
+
+_EARLY_FEATURES = (
+    Column(
+        "log_var_dq",
+        "float64",
+        "log10 Ah^2",
+        "log10 of the variance of dQ(V) = Q_b(V) - Q_a(V) (variance model).",
+    ),
+    Column("log_abs_min_dq", "float64", "log10 Ah", "log10 of |min dQ(V)|."),
+    Column("log_abs_skew_dq", "float64", "log10", "log10 of |skewness of dQ(V)|."),
+    Column(
+        "log_abs_kurt_dq",
+        "float64",
+        "log10",
+        "log10 of |kurtosis of dQ(V)| (Pearson, as MATLAB computes it).",
+    ),
+    Column("qd_cycle2", "float64", "Ah", "Discharge capacity at cycle 2."),
+    Column(
+        "qd_max_minus_cycle2",
+        "float64",
+        "Ah",
+        "Max discharge capacity over cycles 2-100 minus cycle 2.",
+    ),
+    Column(
+        "slope_2_100",
+        "float64",
+        "Ah/cycle",
+        "Slope of a linear fit to discharge capacity over cycles 2-100.",
+    ),
+    Column(
+        "intercept_2_100",
+        "float64",
+        "Ah",
+        "Intercept of that fit (capacity extrapolated to cycle 0).",
+    ),
+    Column("charge_time_first5", "float64", "min", "Mean charge time over cycles 1-5."),
+    Column(
+        "temp_mean_2_100",
+        "float64",
+        "degC",
+        "Mean of the per-cycle average temperature over cycles 2-100 (stands in for the paper's time integral, which needs within-cycle times).",
+    ),
+    Column(
+        "ir_min_2_100", "float64", "ohm", "Minimum positive internal resistance over cycles 2-100."
+    ),
+    Column("ir_100_minus_2", "float64", "ohm", "Internal resistance at cycle 100 minus cycle 2."),
+    Column("dqdv_peak_v_a", "float64", "V", "Voltage of the main discharge dQ/dV peak at cycle a."),
+    Column("dqdv_peak_v_b", "float64", "V", "Voltage of the main discharge dQ/dV peak at cycle b."),
+    Column("dqdv_peak_shift_v", "float64", "V", "Peak voltage at cycle b minus cycle a."),
+    Column("dqdv_peak_height_ratio", "float64", NA, "Peak height at cycle b divided by cycle a."),
+)
+
+FEATURES_CELL = TableSpec(
+    name="features_cell",
+    description="Early-prediction features, one row per cell (Severson et al.'s three models plus dQ/dV peak features).",
+    primary_key=("cell_id", "qc_policy"),
+    columns=(
+        Column("cell_id", "string", NA, "Cell this row belongs to."),
+        Column(
+            "qc_policy",
+            "string",
+            NA,
+            "none = all cycles; exclude = flagged cycles skipped or replaced by the nearest clean cycle.",
+        ),
+        Column("batch", "string", NA, "Batch the cell was tested in."),
+        Column("official_split", "string", NA, "train, test1, test2 or sealed.", nullable=True),
+        Column(
+            "label_cycles",
+            "float64",
+            "cycles",
+            "Cycle life used as the target (definition set in configs/analysis.yaml).",
+            nullable=True,
+        ),
+        Column("log10_label", "float64", "log10 cycles", "log10 of label_cycles.", nullable=True),
+        Column(
+            "cycle_a",
+            "int32",
+            NA,
+            "cycle_index actually used for the early cycle (10 by default, 1-based).",
+            nullable=True,
+        ),
+        Column(
+            "cycle_b",
+            "int32",
+            NA,
+            "cycle_index actually used for the later cycle (100 by default, 1-based).",
+            nullable=True,
+        ),
+        *(Column(c.name, c.dtype, c.unit, c.description, nullable=True) for c in _EARLY_FEATURES),
+    ),
+)
+
+FEATURES_CHECKPOINT = TableSpec(
+    name="features_checkpoint",
+    description="Row-level task: features at checkpoint cycle k, one row per (cell, k); target is remaining cycles.",
+    primary_key=("cell_id", "qc_policy", "k"),
+    columns=(
+        Column(
+            "cell_id", "string", NA, "Cell this row belongs to; also the group for honest splits."
+        ),
+        Column("qc_policy", "string", NA, "none or exclude, as in features_cell."),
+        Column("batch", "string", NA, "Batch the cell was tested in."),
+        Column(
+            "k",
+            "int32",
+            "cycles",
+            "Checkpoint: number of cycles observed so far; features use only cycles 1..k.",
+        ),
+        Column(
+            "log_var_dq_window",
+            "float64",
+            "log10 Ah^2",
+            "log10 variance of Q(V) at cycle k minus Q(V) at cycle k - window.",
+            nullable=True,
+        ),
+        Column(
+            "log_abs_min_dq_window",
+            "float64",
+            "log10 Ah",
+            "log10 of |min| of the same difference.",
+            nullable=True,
+        ),
+        Column("qd_k", "float64", "Ah", "Discharge capacity at cycle k.", nullable=True),
+        Column(
+            "slope_last10",
+            "float64",
+            "Ah/cycle",
+            "Slope of discharge capacity over the 10 cycles ending at k.",
+            nullable=True,
+        ),
+        Column("rul_cycles", "float64", "cycles", "Remaining cycles: label minus k."),
+        Column("log10_rul", "float64", "log10 cycles", "log10 of rul_cycles."),
+    ),
+)
+
+ALL_TABLES: tuple[TableSpec, ...] = (
+    CELLS,
+    CYCLES,
+    CURVES,
+    TIMESERIES,
+    CYCLE_FLAGS,
+    FEATURES_CELL,
+    FEATURES_CHECKPOINT,
+)
 
 
 def validate_frame(frame: pd.DataFrame, spec: TableSpec) -> list[str]:

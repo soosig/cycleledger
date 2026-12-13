@@ -1,8 +1,9 @@
 """Find out which voltage grid the source used for its interpolated discharge curves.
 
-The batch files store Qdlin (discharge capacity on a fixed 1,000-point voltage grid) but not
-the grid itself. This check rebuilds Qdlin from the raw voltage and capacity of a few cycles
-for each candidate grid, and reports which candidate reproduces the stored curve.
+The authors' figure code reads the grid from a per-cell `Vdlin` field; if the files store it,
+this check reports it directly. Independently, it rebuilds Qdlin from the raw voltage and
+capacity of a few cycles for each candidate grid and reports which candidate reproduces the
+stored curve, so the two answers can confirm each other.
 """
 
 from __future__ import annotations
@@ -42,9 +43,15 @@ def check_voltage_grid(
 ) -> dict:
     """Compare stored Qdlin with rebuilt curves for each candidate grid; smaller error wins."""
     comparisons = []
+    stored_grids: set[tuple[float, float, int]] = set()
     with MatrBatchReader(mat_path, tag) as reader:
         for position in positions:
             cell = reader.read_cell(position, curves=True, timeseries=True)
+            if cell.vdlin is not None and cell.vdlin.size:
+                grid = cell.vdlin
+                stored_grids.add(
+                    (round(float(grid[0]), 4), round(float(grid[-1]), 4), int(grid.size))
+                )
             for j in cycles:
                 if j >= cell.n_cycles:
                     continue
@@ -73,6 +80,9 @@ def check_voltage_grid(
     scored = {k: v for k, v in medians.items() if v is not None}
     return {
         "file": Path(mat_path).name,
+        "stored_grids": [
+            {"start_v": a, "stop_v": b, "points": n} for a, b, n in sorted(stored_grids)
+        ],
         "n_comparisons": len(comparisons),
         "median_abs_error_ah": medians,
         "best_grid": min(scored, key=scored.get) if scored else None,

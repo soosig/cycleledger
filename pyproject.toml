@@ -1,6 +1,6 @@
 [project]
 name = "cycleledger"
-version = "0.1.0"
+version = "0.2.0"
 description = "A provenance-tracked battery cycling data platform and an honest audit of early cycle-life prediction."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -10,21 +10,33 @@ keywords = ["battery", "lithium-ion", "cycle life", "provenance", "reproducibili
 dependencies = [
     "duckdb>=1.1",
     "h5py>=3.10",
+    "matplotlib>=3.9",
     "numpy>=1.26",
     "pandas>=2.2",
     "pyarrow>=16",
     "pydantic>=2.7",
     "pyyaml>=6.0",
+    "scikit-learn>=1.6",
+    "scipy>=1.13",
 ]
+
+[project.optional-dependencies]
+# `uv sync --extra serve` for the REST API, `--extra mcp` for the MCP server.
+serve = ["fastapi>=0.115", "uvicorn>=0.30"]
+mcp = ["mcp>=1.2"]
 
 [project.scripts]
 cycleledger = "cycleledger.cli:main"
 
 [dependency-groups]
 dev = [
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "mcp>=1.2",
     "pre-commit>=3.7",
     "pytest>=8.2",
     "ruff>=0.6",
+    "uvicorn>=0.30",
 ]
 
 [build-system]
@@ -48,7 +60,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "NPY"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["cycleledger"]
-known-local-folder = ["conftest", "fake_matr"]
+known-local-folder = ["conftest", "fake_matr", "synthetic"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
