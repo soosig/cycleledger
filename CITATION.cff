@@ -6,9 +6,9 @@ authors:
     given-names: Talha Taimur
 version: 0.1.0
 license: MIT
-# After you publish the repository, add:
-# repository-code: https://github.com/<your-username>/cycleledger
-# doi: <the Zenodo DOI of the first release>
+repository-code: https://github.com/soosig/cycleledger
+# After the first Zenodo release, add:
+# doi: <the Zenodo DOI of the release>
 references:
   - type: article
     title: "Data-driven prediction of battery cycle life before capacity degradation"
