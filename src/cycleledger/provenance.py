@@ -138,3 +138,14 @@ def verify_tree(root: Path) -> list[tuple[Path, bool]]:
         ok = artifact.exists() and verify_artifact(artifact)
         results.append((artifact, ok))
     return results
+
+
+def input_ref(path: Path, root: Path | None = None, source_url: str | None = None) -> InputRef:
+    """Reference to an input file, by the checksum recorded when it was built.
+
+    Re-hashing multi-gigabyte inputs at every step would be slow, so the recorded checksum is
+    used when a sidecar exists; `cycleledger verify` checks files against their records.
+    """
+    path = Path(path)
+    digest = read_record(path).sha256 if sidecar_path(path).exists() else sha256_file(path)
+    return InputRef(path=_relative(path, root), sha256=digest, source_url=source_url)

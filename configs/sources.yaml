@@ -20,3 +20,31 @@ matr:
     - name: 2018-04-12_batchdata_updated_struct_errorcorrect.mat
       batch: b3
       url: https://data.matr.io/1/api/v1/file/5c86bd64fa2ede00015ddbb2/download
+
+osbad:
+  title: OSBAD cycle-level anomaly labels for the MATR batch-1 cells
+  citation: >-
+    Pang, M.-C. OSBAD: open-source benchmark of anomaly detection for battery data. GitHub
+    repository meichinpang/osbad, commit 9a302ab (2025). https://github.com/meichinpang/osbad
+  landing_page: https://github.com/meichinpang/osbad
+  license: Apache-2.0. The labels file is downloaded at a pinned commit, not redistributed here.
+  files:
+    - name: cycling_outlier_inventory_severson.csv
+      batch: labels
+      url: https://raw.githubusercontent.com/meichinpang/osbad/9a302abaa8188efcbcf49a537ef3597b0b04d4bc/database/cycling_outlier_inventory_severson.csv
+
+snl:
+  title: Sandia National Laboratories 18650 cycling study, LFP cells (via Battery Archive)
+  citation: >-
+    Preger, Y. et al. Degradation of commercial lithium-ion cells as a function of chemistry
+    and cycling conditions. J. Electrochem. Soc. 167, 120532 (2020).
+    https://doi.org/10.1149/1945-7111/abae37
+  landing_page: https://www.batteryarchive.org
+  license: Check the terms on batteryarchive.org. This repository does not redistribute the data.
+  # Battery Archive has no stable direct links, so these files are downloaded by hand.
+  manual: >-
+    On batteryarchive.org, open the Sandia (SNL) study and download the time-series CSV of
+    every LFP cell cycled over 0-100% state of charge (names like
+    SNL_18650_LFP_25C_0-100_0.5-1C_a). Put the files in data/raw/snl/ without renaming them;
+    `cycleledger ingest snl` (or `run-all`) pins their checksums on first use.
+  files: []

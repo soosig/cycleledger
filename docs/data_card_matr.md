@@ -24,13 +24,15 @@
 
 `uv run cycleledger ingest matr` writes the tables described in `docs/schema.md` to
 `data/processed/matr/v<version>/`, each with a provenance sidecar. Nothing is deleted:
-excluded cells and suspicious values are flagged with a reason.
+excluded cells and suspicious values are flagged with a reason. `cycleledger qc` adds
+per-cycle flags (`cycle_flags.parquet`) and `cycleledger features` the feature tables.
 
 ## Fill in after the first real ingest
 
 - [ ] Raw checksums pinned and committed (`configs/checksums/matr.sha256`)
 - [ ] Record counts per batch and cohort size (expected 124)
 - [ ] Split sizes (expected 41 / 43 / 40)
-- [ ] Voltage-grid check result
+- [ ] Voltage grid: stored `Vdlin` used for every cell? (`voltage_grid_use`), `check-grid` result
+- [ ] `channel_id` matches OSBAD's channel numbers (`unmatched_cells` empty)
 - [ ] Units of time and current
 - [ ] Number of cells where the two label definitions disagree, with examples

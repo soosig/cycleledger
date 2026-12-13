@@ -1,0 +1,20 @@
+# Rules for the sealed external test set: Sandia (SNL) LFP cells from Battery Archive.
+# Same cell model as MATR (A123 APR18650M1A, 1.1 Ah), but a different lab and protocol:
+# 0.5C constant-current charge, 0.5C-3C discharge, 15-35 degC (Preger et al. 2020).
+name: snl-lfp-0-100
+chemistry: LFP
+cell_model: A123 APR18650M1A
+# Only cells cycled over the full window reach 2.0 V, so only they share MATR's voltage grid.
+soc_window: "0-100"
+nominal_capacity_ah: 1.1
+end_of_life_threshold_ah: 0.88
+# Rolling median length (regular cycles) used to find end of life, so one noisy cycle below
+# the threshold doesn't end a cell's life early.
+end_of_life_smoothing: 5
+# A cycle is "regular" when its median discharge current is within this fraction of the
+# rate in the cell's name. Slower diagnostic cycles are left out and counted.
+discharge_rate_tolerance: 0.15
+exclude:
+  SNL_18650_LFP_15C_0-100_0.5-1C_a: "Dropped in BatteryML's SNL preprocessing (microsoft/BatteryML @ 2861ae3); no reason given there."
+  SNL_18650_LFP_15C_0-100_0.5-1C_b: "Dropped in BatteryML's SNL preprocessing (microsoft/BatteryML @ 2861ae3); no reason given there."
+  SNL_18650_LFP_15C_0-100_0.5-2C_a: "Dropped in BatteryML's SNL preprocessing (microsoft/BatteryML @ 2861ae3); no reason given there."

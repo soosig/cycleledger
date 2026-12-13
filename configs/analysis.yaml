@@ -1,0 +1,52 @@
+# Analysis settings for quality control, features, models and uncertainty.
+# Every value here is recorded in the provenance of the outputs it affects.
+
+# Which lifetime label to model (see configs/matr_cohort.yaml for both definitions).
+label: cycle_life_py
+
+early_prediction:
+  # 0-based cycle_index of the two cycles compared by dQ(V). The authors' MATLAB code uses
+  # batch(i).cycles(10) and cycles(100), i.e. 0-based positions 9 and 99 (Figure4_mac.m).
+  cycle_a_index: 9
+  cycle_b_index: 99
+  # With quality control on, a flagged cycle is replaced by the nearest clean cycle within
+  # this many cycles; if there is none, the features that need it are left missing.
+  substitute_within: 5
+
+checkpoints:
+  # Row-level task: one row per (cell, k) for k = start, start + step, ... while k < label.
+  start: 100
+  step: 50
+  window: 90
+  max_cycle: 2000
+
+quality_control:
+  # Rolling median over `window` cycles; a cycle is flagged when its robust z-score for any
+  # checked column exceeds `z_threshold`.
+  window: 11
+  z_threshold: 6.0
+  flag_first_cycle: true
+  columns: [q_discharge_ah, internal_resistance_ohm, temp_avg_c, charge_time_min]
+
+models:
+  random_seed: 0
+  # Quality-control policy used for the main results; the audit also reports the other one.
+  primary_qc_policy: exclude
+  cv_folds: 5
+  cv_repeats: 5
+  bootstrap_resamples: 1000
+  random_forest_trees: 300
+
+uncertainty:
+  # Miscoverage levels: 0.2 gives 80% intervals, 0.1 gives 90% intervals.
+  alphas: [0.2, 0.1]
+  cv_plus_folds: 5
+  feature_set: discharge
+  # Exchangeable reference: random 70/30 splits of all cohort cells.
+  random_splits: 20
+  random_test_fraction: 0.3
+
+sealed:
+  # External test set, scored once (see `cycleledger sealed`). Dataset rules live in
+  # configs/snl_cohort.yaml.
+  source: snl

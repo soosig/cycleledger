@@ -15,6 +15,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = PROJECT_ROOT / "configs"
 SOURCES_FILE = CONFIG_DIR / "sources.yaml"
 CHECKSUM_DIR = CONFIG_DIR / "checksums"
+# Generated report and figures; tracked in git so results can be read without running anything.
+REPORTS_DIR = PROJECT_ROOT / "reports"
 
 
 def data_root(override: str | Path | None = None) -> Path:
@@ -45,3 +47,8 @@ def checksum_file(source: str) -> Path:
 def cohort_file(source: str) -> Path:
     """Cohort rules for a source (tracked in git)."""
     return CONFIG_DIR / f"{source}_cohort.yaml"
+
+
+def results_dir(root: Path, version: str) -> Path:
+    """Folder for model, audit and uncertainty results computed from one dataset version."""
+    return root / "results" / f"v{version}"

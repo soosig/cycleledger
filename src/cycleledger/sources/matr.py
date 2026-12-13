@@ -10,6 +10,9 @@ battery-cycle-life-before-capacity-degradation):
     batch/cycles[i]    -> group whose fields hold one reference per cycle: I, V, Qc, Qd, T, t,
                           Qdlin, Tdlin, discharge_dQdV
     batch/cycle_life[i], batch/policy_readable[i] -> scalar and text
+    batch/channel_id[i], batch/barcode[i], batch/Vdlin[i] -> optional; Vdlin is the voltage
+                          grid of the interpolated curves (used as `batch(i).Vdlin` in the
+                          authors' Figure4_mac.m)
 
 Two MATLAB storage details are handled here: empty arrays are stored as their dimensions
 with a `MATLAB_empty` attribute (so they must not be read as numbers), and text is stored
@@ -90,6 +93,9 @@ class RawCell:
     timeseries: list[dict[str, np.ndarray]] | None = None
     segment: np.ndarray | None = None  # per summary row: 0 original, 1 continuation
     curve_segment: list[int] = field(default_factory=list)  # per cycle record
+    channel_id: str | None = None
+    barcode: str | None = None
+    vdlin: np.ndarray | None = None  # voltage grid of the interpolated curves, if stored
 
     @property
     def n_summary_rows(self) -> int:
@@ -127,6 +133,22 @@ def _scalar(obj: h5py.Dataset) -> float:
     return float(values[0]) if values.size else float("nan")
 
 
+def _label(obj: h5py.Dataset) -> str | None:
+    """Read a short identifier that may be stored as text or as a number."""
+    if _is_empty(obj):
+        return None
+    matlab_class = obj.attrs.get("MATLAB_class", b"")
+    if isinstance(matlab_class, bytes):
+        matlab_class = matlab_class.decode()
+    if matlab_class == "char":
+        return _text(obj) or None
+    values = _vector(obj)
+    if not values.size:
+        return None
+    first = float(values[0])
+    return str(int(first)) if first.is_integer() else f"{first:g}"
+
+
 class MatrBatchReader:
     """Open one batch file and read its cells on demand. Use as a context manager."""
 
@@ -159,6 +181,11 @@ class MatrBatchReader:
     def _field_ref(self, name: str, position: int) -> h5py.Reference:
         return self._batch[name][position, 0]
 
+    def _optional(self, name: str, position: int) -> h5py.Dataset | None:
+        if name not in self._batch:
+            return None
+        return self._deref(self._field_ref(name, position))
+
     def read_cell(self, position: int, *, curves: bool = True, timeseries: bool = False) -> RawCell:
         key = f"{self.tag}c{position}"
         policy = _text(self._deref(self._field_ref("policy_readable", position)))
@@ -173,6 +200,9 @@ class MatrBatchReader:
             self._read_per_cycle(cycles_group, TIMESERIES_FIELDS) if timeseries else None
         )
         n_records = len(curve_records or series_records or [])
+        channel = self._optional("channel_id", position)
+        barcode = self._optional("barcode", position)
+        vdlin = self._optional("Vdlin", position)
         return RawCell(
             key=key,
             position=position,
@@ -183,6 +213,9 @@ class MatrBatchReader:
             timeseries=series_records,
             segment=np.zeros(max((len(v) for v in summary.values()), default=0), dtype=np.int16),
             curve_segment=[0] * n_records,
+            channel_id=_label(channel) if channel is not None else None,
+            barcode=_label(barcode) if barcode is not None else None,
+            vdlin=_vector(vdlin) if vdlin is not None else None,
         )
 
     def _read_summary(self, group: h5py.Group) -> dict[str, np.ndarray]:

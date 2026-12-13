@@ -52,3 +52,23 @@ def test_parse_key():
     assert parse_key("b2c15") == ("b2", 15)
     with pytest.raises(ValueError):
         parse_key("x1c2")
+
+
+def test_reads_channel_barcode_and_stored_grid(tmp_path):
+    from fake_matr import FakeCell, write_fake_batch
+
+    path = write_fake_batch(
+        tmp_path / "b.mat", [FakeCell(5, channel_id=13, barcode="EL150800460514")], extras=True
+    )
+    with MatrBatchReader(path, "b1") as reader:
+        cell = reader.read_cell(0)
+    assert cell.channel_id == "13"
+    assert cell.barcode == "EL150800460514"
+    np.testing.assert_allclose(cell.vdlin, np.linspace(3.5, 2.0, POINTS))
+
+
+def test_files_without_the_optional_fields_still_read(fake_root):
+    path = fake_root / "raw" / "matr" / BATCHES["b2"].filename
+    with MatrBatchReader(path, "b2") as reader:
+        cell = reader.read_cell(0)
+    assert cell.channel_id is None and cell.barcode is None and cell.vdlin is None
